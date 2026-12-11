@@ -1,0 +1,1304 @@
+{
+  "name": "ptrace-rolling-restart-incident",
+  "description": "Multithreaded ptrace target under rolling supervisor restart: signal/syscall/group stops, thread exit, duplicated group events, PID reuse with a stale late resume, duplicated exit codes and leftover stopped threads.",
+  "startMs": 1797000000000,
+  "clients": [
+    {
+      "id": "client-alpha",
+      "subscriptions": [
+        "1000#1"
+      ]
+    },
+    {
+      "id": "client-beta",
+      "subscriptions": [
+        "3000#1"
+      ]
+    }
+  ],
+  "processes": [
+    {
+      "tgid": 1000,
+      "incarnation": 1,
+      "name": "web",
+      "threads": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "tgid": 2000,
+      "incarnation": 1,
+      "name": "cache",
+      "threads": [
+        2000,
+        2001,
+        2002
+      ]
+    },
+    {
+      "tgid": 3000,
+      "incarnation": 1,
+      "name": "batch",
+      "threads": [
+        3000,
+        3001
+      ]
+    },
+    {
+      "tgid": 4000,
+      "incarnation": 1,
+      "name": "adhoc",
+      "threads": [
+        4000,
+        4001
+      ]
+    }
+  ],
+  "script": [
+    {
+      "op": "traffic.tick",
+      "tgid": 2000,
+      "incarnation": 1,
+      "units": 40,
+      "at": 1797000000010
+    },
+    {
+      "op": "assert",
+      "name": "unaffected_cache_progress_before_restart",
+      "predicate": {
+        "type": "traffic",
+        "tgid": 2000,
+        "incarnation": 1,
+        "progress": 40
+      }
+    },
+    {
+      "op": "supervisor.start",
+      "generation": "gen-1",
+      "at": 1797000000020
+    },
+    {
+      "op": "assert",
+      "name": "old_supervisor_generation_active",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "replayed": false
+        }
+      }
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1000,
+      "incarnation": 1,
+      "requestId": "att-web-1000",
+      "at": 1797000000030
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1000,
+      "incarnation": 1,
+      "at": 1797000000031
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "requestId": "att-web-1001",
+      "at": 1797000000032
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "requestId": "att-web-1001",
+      "at": 1797000000033
+    },
+    {
+      "op": "assert",
+      "name": "duplicate_attach_same_request_is_replayed",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "replayed": true,
+          "status": "attached"
+        }
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "at": 1797000000034
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "requestId": "att-web-1002",
+      "at": 1797000000035
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "at": 1797000000036
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "requestId": "att-web-1003",
+      "at": 1797000000037
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "at": 1797000000038
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1004,
+      "incarnation": 1,
+      "requestId": "att-web-1004",
+      "at": 1797000000039
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1004,
+      "incarnation": 1,
+      "at": 1797000000040
+    },
+    {
+      "op": "assert",
+      "name": "one_active_attachment_per_web_thread_under_gen1",
+      "predicate": {
+        "type": "attachment_count",
+        "generation": "gen-1",
+        "tgid": 1000,
+        "state": "active",
+        "equals": 5
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "signal-stop",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "signal": 15,
+      "seq": "sig-1001-1",
+      "eventId": "ev-sig-1001",
+      "at": 1797000000100
+    },
+    {
+      "op": "assert",
+      "name": "signal_stop_transitions_tracee",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1001,
+        "incarnation": 1,
+        "state": "stopped",
+        "stopKind": "signal",
+        "ownerGeneration": "gen-1"
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "at": 1797000000101
+    },
+    {
+      "op": "kernel.event",
+      "kind": "syscall-entry",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "syscall": "write",
+      "seq": "sc-1002-in",
+      "eventId": "ev-sc-in-1002",
+      "at": 1797000000110
+    },
+    {
+      "op": "kernel.event",
+      "kind": "syscall-exit",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "syscall": "write",
+      "result": 24,
+      "seq": "sc-1002-out",
+      "eventId": "ev-sc-out-1002",
+      "at": 1797000000111
+    },
+    {
+      "op": "assert",
+      "name": "syscall_entry_exit_events_tracked",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1002,
+        "incarnation": 1,
+        "state": "stopped",
+        "stopKind": "syscall-exit"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "stop_event_ledger_records_kernel_stops",
+      "predicate": {
+        "type": "registry",
+        "registry": "stopEvents",
+        "field": "entries",
+        "min": 8
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "at": 1797000000112
+    },
+    {
+      "op": "op.hold",
+      "kind": "stop",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "requestId": "hold-1003",
+      "at": 1797000000140
+    },
+    {
+      "op": "stop",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "at": 1797000000141
+    },
+    {
+      "op": "assert",
+      "name": "concurrent_stop_while_op_in_flight_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "thread_op_busy"
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "at": 1797000000142
+    },
+    {
+      "op": "assert",
+      "name": "concurrent_resume_while_op_in_flight_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "thread_op_busy"
+      }
+    },
+    {
+      "op": "op.release",
+      "at": 1797000000143
+    },
+    {
+      "op": "stop",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "reason": "interrupt",
+      "at": 1797000000144
+    },
+    {
+      "op": "assert",
+      "name": "held_stop_succeeds_after_gate_release",
+      "predicate": {
+        "type": "last_ok"
+      }
+    },
+    {
+      "op": "inject-signal",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "signal": 10,
+      "requestId": "sig-1003",
+      "at": 1797000000145
+    },
+    {
+      "op": "assert",
+      "name": "signal_injection_is_queued",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "signal": 10,
+          "queuedSignalId": "sig-1"
+        }
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1003,
+      "incarnation": 1,
+      "at": 1797000000146
+    },
+    {
+      "op": "assert",
+      "name": "queued_signal_delivered_on_resume",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "deliveredSignal": 10
+        }
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-stop",
+      "tgid": 1000,
+      "incarnation": 1,
+      "signal": 19,
+      "seq": "gs-web-1",
+      "eventId": "gs-web-1",
+      "at": 1797000000200
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-stop",
+      "tgid": 1000,
+      "incarnation": 1,
+      "signal": 19,
+      "seq": "gs-web-1",
+      "eventId": "gs-web-1",
+      "at": 1797000000201
+    },
+    {
+      "op": "assert",
+      "name": "duplicate_web_group_stop_is_deduped",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "deduped": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "web_group_stop_notified_client_exactly_once",
+      "predicate": {
+        "type": "client_stat",
+        "client": "client-alpha",
+        "path": "byKind.group-stop",
+        "equals": 1
+      }
+    },
+    {
+      "op": "assert",
+      "name": "web_group_stop_seq_coalesced",
+      "predicate": {
+        "type": "group",
+        "tgid": 1000,
+        "incarnation": 1,
+        "groupStopSeq": 1
+      }
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 4000,
+      "tid": 4000,
+      "incarnation": 1,
+      "requestId": "att-4000",
+      "at": 1797000000220
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 4000,
+      "tid": 4001,
+      "incarnation": 1,
+      "requestId": "att-4001",
+      "at": 1797000000221
+    },
+    {
+      "op": "assert",
+      "name": "adhoc_group_attached_by_old_generation",
+      "predicate": {
+        "type": "attachment_count",
+        "generation": "gen-1",
+        "tgid": 4000,
+        "state": "active",
+        "equals": 2
+      }
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 3000,
+      "tid": 3000,
+      "incarnation": 1,
+      "requestId": "att-3000",
+      "at": 1797000000230
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 3000,
+      "tid": 3000,
+      "incarnation": 1,
+      "at": 1797000000231
+    },
+    {
+      "op": "attach",
+      "generation": "gen-1",
+      "tgid": 3000,
+      "tid": 3001,
+      "incarnation": 1,
+      "requestId": "att-3001",
+      "at": 1797000000232
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 3000,
+      "tid": 3001,
+      "incarnation": 1,
+      "at": 1797000000233
+    },
+    {
+      "op": "assert",
+      "name": "batch_group_attached_by_old_generation",
+      "predicate": {
+        "type": "attachment_count",
+        "generation": "gen-1",
+        "tgid": 3000,
+        "state": "active",
+        "equals": 2
+      }
+    },
+    {
+      "op": "traffic.tick",
+      "tgid": 2000,
+      "incarnation": 1,
+      "units": 60,
+      "at": 1797000000260
+    },
+    {
+      "op": "assert",
+      "name": "cache_traffic_reaches_100_before_restart",
+      "predicate": {
+        "type": "traffic",
+        "tgid": 2000,
+        "incarnation": 1,
+        "progress": 100
+      }
+    },
+    {
+      "op": "supervisor.fence",
+      "generation": "gen-1",
+      "reason": "rolling_restart",
+      "at": 1797000000300
+    },
+    {
+      "op": "assert",
+      "name": "old_supervisor_generation_fenced",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "fenced": true
+        }
+      }
+    },
+    {
+      "op": "stop",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1000,
+      "incarnation": 1,
+      "at": 1797000000301
+    },
+    {
+      "op": "assert",
+      "name": "old_generation_stop_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "generation_fenced"
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1001,
+      "incarnation": 1,
+      "at": 1797000000302
+    },
+    {
+      "op": "assert",
+      "name": "old_generation_resume_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "generation_fenced"
+      }
+    },
+    {
+      "op": "inject-signal",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1002,
+      "incarnation": 1,
+      "signal": 1,
+      "at": 1797000000303
+    },
+    {
+      "op": "assert",
+      "name": "old_generation_signal_inject_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "generation_fenced"
+      }
+    },
+    {
+      "op": "detach",
+      "generation": "gen-1",
+      "tgid": 4000,
+      "tid": 4000,
+      "incarnation": 1,
+      "at": 1797000000304
+    },
+    {
+      "op": "assert",
+      "name": "old_generation_detach_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "generation_fenced"
+      }
+    },
+    {
+      "op": "supervisor.start",
+      "generation": "gen-2",
+      "at": 1797000000320
+    },
+    {
+      "op": "assert",
+      "name": "new_supervisor_generation_active",
+      "predicate": {
+        "type": "last_ok"
+      }
+    },
+    {
+      "op": "takeover",
+      "generation": "gen-2",
+      "tgid": 1000,
+      "incarnation": 1,
+      "policy": "resume",
+      "at": 1797000000330
+    },
+    {
+      "op": "assert",
+      "name": "new_generation_takes_over_web_group_fully",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "generation": "gen-2",
+          "policy": "resume",
+          "attached": 5,
+          "already": 0,
+          "resumed": 5,
+          "held": 0,
+          "withinDeadline": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "takeover_completes_within_2_seconds",
+      "predicate": {
+        "type": "recovery_deadline",
+        "maxMs": 2000
+      }
+    },
+    {
+      "op": "assert",
+      "name": "web_worker_running_under_new_generation",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1001,
+        "incarnation": 1,
+        "state": "running",
+        "ownerGeneration": "gen-2"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "web_leader_running_under_new_generation",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1000,
+        "incarnation": 1,
+        "state": "running",
+        "ownerGeneration": "gen-2"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "old_web_attachments_superseded",
+      "predicate": {
+        "type": "attachment_count",
+        "generation": "gen-1",
+        "tgid": 1000,
+        "state": "active",
+        "equals": 0
+      }
+    },
+    {
+      "op": "assert",
+      "name": "new_web_attachments_active",
+      "predicate": {
+        "type": "attachment_count",
+        "generation": "gen-2",
+        "tgid": 1000,
+        "state": "active",
+        "equals": 5
+      }
+    },
+    {
+      "op": "takeover",
+      "generation": "gen-2",
+      "tgid": 3000,
+      "incarnation": 1,
+      "policy": "resume",
+      "at": 1797000000340
+    },
+    {
+      "op": "assert",
+      "name": "batch_group_takeover_reconciled",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "attached": 2,
+          "resumed": 2,
+          "withinDeadline": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "batch_threads_owned_by_new_generation",
+      "predicate": {
+        "type": "thread",
+        "tgid": 3000,
+        "tid": 3001,
+        "incarnation": 1,
+        "state": "running",
+        "ownerGeneration": "gen-2"
+      }
+    },
+    {
+      "op": "abandon",
+      "generation": "gen-2",
+      "tgid": 4000,
+      "incarnation": 1,
+      "reason": "explicit_rollback_abandon",
+      "at": 1797000000350
+    },
+    {
+      "op": "assert",
+      "name": "adhoc_group_explicitly_abandoned",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "detached": 2
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "adhoc_group_marked_abandoned",
+      "predicate": {
+        "type": "group",
+        "tgid": 4000,
+        "incarnation": 1,
+        "state": "alive",
+        "ownership": "abandoned",
+        "currentGeneration": null,
+        "abandonedBy": "gen-2"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "abandoned_adhoc_threads_running_unowned",
+      "predicate": {
+        "type": "thread",
+        "tgid": 4000,
+        "tid": 4000,
+        "incarnation": 1,
+        "state": "running",
+        "ownerGeneration": null
+      }
+    },
+    {
+      "op": "traffic.tick",
+      "tgid": 4000,
+      "incarnation": 1,
+      "units": 10,
+      "at": 1797000000360
+    },
+    {
+      "op": "assert",
+      "name": "abandoned_adhoc_traffic_continues",
+      "predicate": {
+        "type": "traffic",
+        "tgid": 4000,
+        "incarnation": 1,
+        "progress": 10
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "thread-exit",
+      "tgid": 1000,
+      "tid": 1004,
+      "incarnation": 1,
+      "code": 0,
+      "seq": "te-1004",
+      "eventId": "te-1004",
+      "at": 1797000000500
+    },
+    {
+      "op": "assert",
+      "name": "worker_thread_exit_recorded",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1004,
+        "incarnation": 1,
+        "state": "exited",
+        "exitCode": 0,
+        "reaped": false
+      }
+    },
+    {
+      "op": "reap",
+      "tgid": 1000,
+      "tid": 1004,
+      "incarnation": 1,
+      "at": 1797000000501
+    },
+    {
+      "op": "assert",
+      "name": "worker_thread_exit_reaped",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1004,
+        "incarnation": 1,
+        "reaped": true
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-exit",
+      "tgid": 1000,
+      "incarnation": 1,
+      "code": 77,
+      "seq": "ge-web-1",
+      "eventId": "ge-web-1",
+      "at": 1797000000520
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-exit",
+      "tgid": 1000,
+      "incarnation": 1,
+      "code": 77,
+      "seq": "ge-web-1",
+      "eventId": "ge-web-1",
+      "at": 1797000000521
+    },
+    {
+      "op": "assert",
+      "name": "duplicate_web_group_exit_is_deduped",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "deduped": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "client_alpha_receives_exit_code_77_once",
+      "predicate": {
+        "type": "client_exit_code",
+        "client": "client-alpha",
+        "tgid": 1000,
+        "incarnation": 1,
+        "code": 77
+      }
+    },
+    {
+      "op": "assert",
+      "name": "client_alpha_single_exit_notification",
+      "predicate": {
+        "type": "client_stat",
+        "client": "client-alpha",
+        "path": "byKind.exit",
+        "equals": 1
+      }
+    },
+    {
+      "op": "client.drain",
+      "client": "client-alpha",
+      "at": 1797000000522
+    },
+    {
+      "op": "assert",
+      "name": "client_alpha_drain_has_one_exit",
+      "predicate": {
+        "type": "drain_count",
+        "client": "client-alpha",
+        "kind": "exit",
+        "count": 1
+      }
+    },
+    {
+      "op": "reap",
+      "tgid": 1000,
+      "incarnation": 1,
+      "at": 1797000000530
+    },
+    {
+      "op": "assert",
+      "name": "web_group_reaped",
+      "predicate": {
+        "type": "group",
+        "tgid": 1000,
+        "incarnation": 1,
+        "state": "reaped"
+      }
+    },
+    {
+      "op": "process.reuse",
+      "tgid": 1000,
+      "fromIncarnation": 1,
+      "toIncarnation": 2,
+      "name": "replacer",
+      "threads": [
+        1000,
+        4001
+      ],
+      "at": 1797000000600
+    },
+    {
+      "op": "assert",
+      "name": "pid_1000_reused_by_unrelated_process",
+      "predicate": {
+        "type": "group",
+        "tgid": 1000,
+        "incarnation": 2,
+        "state": "alive",
+        "name": "replacer",
+        "ownership": "unattached"
+      }
+    },
+    {
+      "op": "traffic.tick",
+      "tgid": 2000,
+      "incarnation": 1,
+      "units": 20,
+      "at": 1797000000610
+    },
+    {
+      "op": "assert",
+      "name": "cache_traffic_reaches_120_after_pid_reuse",
+      "predicate": {
+        "type": "traffic",
+        "tgid": 2000,
+        "incarnation": 1,
+        "progress": 120
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1000,
+      "incarnation": 1,
+      "requestId": "late-resume-reused-pid",
+      "at": 1797000000700
+    },
+    {
+      "op": "assert",
+      "name": "late_resume_stale_incarnation_rejected_by_identity",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": false,
+          "code": "identity_mismatch",
+          "details": {
+            "pidReused": true,
+            "liveIncarnation": 2
+          }
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "reused_leader_remains_running_unowned",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1000,
+        "incarnation": 2,
+        "state": "running",
+        "ownerGeneration": null
+      }
+    },
+    {
+      "op": "assert",
+      "name": "reused_worker_remains_running_unowned",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 4001,
+        "incarnation": 2,
+        "state": "running",
+        "ownerGeneration": null
+      }
+    },
+    {
+      "op": "assert",
+      "name": "no_attachment_created_for_reused_incarnation",
+      "predicate": {
+        "type": "attachment_count",
+        "tgid": 1000,
+        "incarnation": 2,
+        "equals": 0
+      }
+    },
+    {
+      "op": "resume",
+      "generation": "gen-1",
+      "tgid": 1000,
+      "tid": 1000,
+      "at": 1797000000701
+    },
+    {
+      "op": "assert",
+      "name": "pid_only_late_resume_blocked_by_generation_fence",
+      "predicate": {
+        "type": "last_code",
+        "code": "generation_fenced"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "reused_process_still_running_after_pid_only_request",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1000,
+        "incarnation": 2,
+        "state": "running",
+        "ownerGeneration": null
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "thread-exit",
+      "tgid": 1000,
+      "tid": 1000,
+      "incarnation": 1,
+      "code": 0,
+      "seq": "late-old-incarnation",
+      "eventId": "late-old-1",
+      "at": 1797000000710
+    },
+    {
+      "op": "assert",
+      "name": "stale_event_for_old_incarnation_rejected",
+      "predicate": {
+        "type": "last_code",
+        "code": "identity_mismatch"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "reused_process_unaffected_by_stale_event",
+      "predicate": {
+        "type": "thread",
+        "tgid": 1000,
+        "tid": 1000,
+        "incarnation": 2,
+        "state": "running"
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-stop",
+      "tgid": 3000,
+      "incarnation": 1,
+      "signal": 19,
+      "seq": "gs-batch-1",
+      "eventId": "gs-batch-1",
+      "at": 1797000000800
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-stop",
+      "tgid": 3000,
+      "incarnation": 1,
+      "signal": 19,
+      "seq": "gs-batch-1",
+      "eventId": "gs-batch-1",
+      "at": 1797000000801
+    },
+    {
+      "op": "assert",
+      "name": "batch_duplicate_group_stop_deduped",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "deduped": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "client_beta_group_stop_once",
+      "predicate": {
+        "type": "client_stat",
+        "client": "client-beta",
+        "path": "byKind.group-stop",
+        "equals": 1
+      }
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-exit",
+      "tgid": 3000,
+      "incarnation": 1,
+      "code": 42,
+      "seq": "ge-batch-1",
+      "eventId": "ge-batch-1",
+      "at": 1797000000820
+    },
+    {
+      "op": "kernel.event",
+      "kind": "group-exit",
+      "tgid": 3000,
+      "incarnation": 1,
+      "code": 42,
+      "seq": "ge-batch-1",
+      "eventId": "ge-batch-1",
+      "at": 1797000000821
+    },
+    {
+      "op": "assert",
+      "name": "batch_duplicate_exit_deduped",
+      "predicate": {
+        "type": "last",
+        "match": {
+          "ok": true,
+          "deduped": true
+        }
+      }
+    },
+    {
+      "op": "assert",
+      "name": "client_beta_receives_exit_code_42_once",
+      "predicate": {
+        "type": "client_exit_code",
+        "client": "client-beta",
+        "tgid": 3000,
+        "incarnation": 1,
+        "code": 42
+      }
+    },
+    {
+      "op": "assert",
+      "name": "client_beta_single_exit_notification",
+      "predicate": {
+        "type": "client_stat",
+        "client": "client-beta",
+        "path": "byKind.exit",
+        "equals": 1
+      }
+    },
+    {
+      "op": "client.drain",
+      "client": "client-beta",
+      "at": 1797000000822
+    },
+    {
+      "op": "assert",
+      "name": "client_beta_drain_has_one_exit",
+      "predicate": {
+        "type": "drain_count",
+        "client": "client-beta",
+        "kind": "exit",
+        "count": 1
+      }
+    },
+    {
+      "op": "reap",
+      "tgid": 3000,
+      "incarnation": 1,
+      "at": 1797000000830
+    },
+    {
+      "op": "assert",
+      "name": "batch_group_reaped",
+      "predicate": {
+        "type": "group",
+        "tgid": 3000,
+        "incarnation": 1,
+        "state": "reaped"
+      }
+    },
+    {
+      "op": "traffic.tick",
+      "tgid": 2000,
+      "incarnation": 1,
+      "units": 30,
+      "at": 1797000000900
+    },
+    {
+      "op": "assert",
+      "name": "cache_traffic_reaches_150_after_all_chaos",
+      "predicate": {
+        "type": "traffic",
+        "tgid": 2000,
+        "incarnation": 1,
+        "progress": 150
+      }
+    },
+    {
+      "op": "assert",
+      "name": "cache_process_never_attached",
+      "predicate": {
+        "type": "attachment_count",
+        "tgid": 2000,
+        "equals": 0
+      }
+    },
+    {
+      "op": "assert",
+      "name": "all_per_thread_operation_gates_released",
+      "predicate": {
+        "type": "metric",
+        "path": "activeOpCount",
+        "operator": "==",
+        "value": 0
+      }
+    },
+    {
+      "op": "assert",
+      "name": "stop_event_registry_within_cap",
+      "predicate": {
+        "type": "registry",
+        "registry": "stopEvents",
+        "field": "withinEntryLimit",
+        "equals": true
+      }
+    },
+    {
+      "op": "assert",
+      "name": "exit_notice_registry_within_cap",
+      "predicate": {
+        "type": "registry",
+        "registry": "exitNotices",
+        "field": "withinByteLimit",
+        "equals": true
+      }
+    },
+    {
+      "op": "assert",
+      "name": "campaign_engine_invariants_hold",
+      "predicate": {
+        "type": "invariants"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "no_thread_left_permanently_stopped",
+      "predicate": {
+        "type": "no_stopped_threads"
+      }
+    },
+    {
+      "op": "assert",
+      "name": "no_unreaped_threads_or_groups",
+      "predicate": {
+        "type": "no_zombies"
+      }
+    }
+  ],
+  "expect": {
+    "invariants": true,
+    "noPermanentlyStopped": true,
+    "noZombies": true,
+    "allCaps": true,
+    "recoveryDeadlineMs": 2000,
+    "slo": {
+      "throughputFloorRatio": 0.75,
+      "p99MaxRatio": 1.15,
+      "recoveryDeadlineMs": 2000
+    }
+  }
+}

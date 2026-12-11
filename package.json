@@ -1,0 +1,32 @@
+{
+  "name": "ptrace-attach-exit-validator",
+  "version": "1.0.0",
+  "description": "Zero-dependency deterministic Node.js validator for ptrace supervisor rolling-restart generation fencing, PID-reuse identity, idempotent event/exit delivery and bounded memory.",
+  "type": "module",
+  "main": "validate.js",
+  "bin": {
+    "ptrace-attach-exit-validator": "validate.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node validate.js demo",
+    "acceptance": "node validate.js acceptance",
+    "quick": "node validate.js acceptance --quick --output artifacts/acceptance-quick.json",
+    "validate:example": "node validate.js validate examples/rolling-restart-scenario.json --strict",
+    "smoke:ptrace": "python3 tools/real_ptrace_smoke.py --output artifacts/real-ptrace-smoke.json",
+    "checks": "bash run_checks.sh"
+  },
+  "keywords": [
+    "ptrace",
+    "debugger",
+    "rolling-restart",
+    "generation-fencing",
+    "pid-reuse",
+    "idempotency",
+    "validator"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
